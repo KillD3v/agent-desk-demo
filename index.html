@@ -3845,7 +3845,7 @@ function DKKol(range){
   var received=DKStore.payments.filter(function(p){return p.partnerId===book.id;}).sort(byDate);
   var handles=book.handles.map(function(row){
     var own=live.filter(function(p){return p.handle===row.handle;}),open=own.filter(function(p){return !p.paid&&p.amount>0;}),next=planned.filter(function(p){return p.handle===row.handle;});
-    var due=next.filter(function(p){return DKDaysFrom(p.date)<=0;}),needLink=own.filter(function(p){return !p.link&&!p.fee;}),needViews=own.filter(function(p){return p.link&&!(p.views>0)&&DKDaysFrom(p.date)<=-2;});
+    var due=next.filter(function(p){return DKDaysFrom(p.date)<=0;}),needLink=own.filter(function(p){return !p.link&&!p.fee;}),needViews=own.filter(function(p){return p.link&&!p.fee&&!(p.views>0)&&!p.viewsPending&&(p.viewsFailed===p.link||!DKViewsCan(p))&&DKDaysFrom(p.date)<=0;});
     var activity=DKStore.activity.filter(function(a){return a.partnerId===row.handle;}).reverse().sort(byDate);
     var feed=activity.map(function(a){return {date:a.date,kind:a.type==='contact'?'Contact':'Note',title:a.type==='contact'?'Contact'+(a.method?' · '+a.method:''):a.type==='rate'?'Rate change':'Note',text:a.text,by:a.by};})
       .concat(own.map(function(p){return {date:p.date,kind:'Payment',title:p.type+' · '+DKCash(p.amount),text:(p.campaign?p.campaign+' · ':'')+(p.fee?'':(p.views>0?DKCompact(p.views)+' views':'No views logged'))+(p.deal&&!p.fee&&p.amount===0?' · in monthly fee':p.paid?' · paid '+DKDate(p.paidDate)+(p.paidRef?' · '+p.paidRef:''):' · unpaid'),by:''};})).sort(byDate);
@@ -3952,7 +3952,7 @@ function DKHandlePanel(props){
   };
   var postColumns=[
     {id:'date',label:'Date',render:function(p){return DKh('span',null,DKDate(p.date),DKh('span',{className:'dk-sub'},p.type+(p.campaign?' · '+p.campaign:'')));}},
-    {id:'views',label:'Views',align:'end',mono:true,hide:'phone',render:function(p){return p.fee?null:p.status==='Planned'?DKh('span',{className:'dk-muted'},'Not posted'):p.views>0?DKCount(p.views):DKh('span',{className:'dk-muted'},'Not updated');}},
+    {id:'views',label:'Views',align:'end',mono:true,hide:'phone',render:function(p){return p.fee?null:p.status==='Planned'?DKh('span',{className:'dk-muted'},'Not posted'):DKViewsCell(p);}},
     {id:'status',label:'Status',render:function(p){var status=DKPostStatus(p);return DKh('span',null,DKh(DKStatus,{value:status.tone,label:status.label}),p.paid&&p.paidDate?DKh('span',{className:'dk-sub dk-mono'},DKDate(p.paidDate)+(p.paidRef?' · '+p.paidRef:'')):null);}},
     {id:'amount',label:'Amount',align:'end',mono:true,render:function(p){return DKPostAmount(p);}},
     {id:'action',label:'',align:'end',render:function(p){return p.fee?null:p.status==='Planned'?DKh('button',{type:'button',className:'dk-btn dk-btn-small',onClick:function(){props.onProof(p.id);}},'Mark posted'):!p.link?DKh('button',{type:'button',className:'dk-btn dk-btn-small',onClick:function(){props.onProof(p.id);}},'Add link'):p.link?DKh('a',{className:'dk-link',href:DKUrl(p.link),target:'_blank',rel:'noopener noreferrer'},'Open'):null;}}];
@@ -4042,7 +4042,40 @@ function DKPostDialog(props){
       posted?DKh(DKField,{name:'link',label:'Post link',placeholder:'x.com/handle/status/…',wide:true}):null,
       posted?DKh(DKField,{name:'notes',label:'Notes',wide:true}):null));
 }
-/* A post is live once it has a link. Views are added later, when they have built up. */
+/* A post is live once it has a link. Views are then fetched from the post itself and kept fresh for a week.
+   DEVELOPER HOOK: DKFetchPostViews is the only function to replace. Return a promise of {views:Number}, or reject when the
+   platform cannot be read. Everything else (when to fetch, what the manager sees, the manual fallback) is already wired. */
+var DKViewsPlatforms=['X','TikTok','Instagram','YouTube'];
+function DKViewsCan(post){return !!post.link&&DKViewsPlatforms.indexOf(DKParseLink(post.link).platform)>=0;}
+function DKFetchPostViews(post){
+  /* Stand-in so the flow can be shown offline: stable sample numbers per link. Replace with the real platform call. */
+  return new Promise(function(resolve,reject){
+    if(!DKViewsCan(post)){reject(new Error('Platform not supported'));return;}
+    var seed=0,text=post.link;for(var i=0;i<text.length;i+=1)seed=(seed*31+text.charCodeAt(i))%9973;
+    var handle=DKStore.kol.handles.find(function(row){return row.handle===post.handle;}),reach=handle&&handle.followers>0?handle.followers:40000;
+    var age=Math.min(7,Math.max(0,-DKDaysFrom(post.date)));
+    setTimeout(function(){resolve({views:Math.round(reach*(0.06+seed%30/100)*(0.35+age*0.093)/100)*100});},700);
+  });
+}
+/* Fetch for every live post that has a link and either no views yet or is under a week old and was last checked on an earlier day. */
+function DKViewsSync(onChange){
+  var today=DKDay(0),started=0;
+  DKStore.kol.posts.forEach(function(post){
+    if(post.fee||post.status==='Planned'||!post.link||post.viewsPending||post.viewsFailed===post.link)return;
+    var fresh=post.viewsAt===today,young=DKDaysFrom(post.date)>=-7;
+    if(post.views>0&&(post.viewsFrom!=='auto'||fresh||!young))return;
+    if(!(post.views>0)&&fresh)return;
+    post.viewsPending=true;started+=1;
+    DKFetchPostViews(post).then(function(result){post.viewsPending=false;post.viewsAt=today;if(result&&result.views>0){post.views=result.views;post.viewsFrom='auto';}onChange();},
+      function(){post.viewsPending=false;post.viewsFailed=post.link;onChange();});
+  });
+  if(started)onChange();
+}
+function DKViewsCell(post,none){
+  if(post.views>0)return DKh('span',null,DKCount(post.views),post.viewsFrom==='auto'?DKh('span',{className:'dk-sub'},'Auto'):null);
+  if(post.viewsPending)return DKh('span',{className:'dk-muted'},'Fetching…');
+  return DKh('span',{className:'dk-muted'},none||'Not updated');
+}
 function DKProofDialog(props){
   var post=props.post,planned=post.status==='Planned';
   function submit(data){
@@ -4051,7 +4084,7 @@ function DKProofDialog(props){
     props.onSaved(planned);
   }
   return DKh(DKDialog,{title:planned?'Mark as posted':'Add link',subtitle:post.handle+' · '+post.type+' · '+DKCash(post.amount)+(post.campaign?' · '+post.campaign:''),size:'md',onClose:props.onClose,testid:'dk-proof-dialog'},
-    DKh(DKForm,{lead:planned?'Paste the link to the live post. It then counts as spent and shows as owed to the KOL. Views are added later.':'Paste the link to the live post.',submit:planned?'Mark posted':'Save link',onCancel:props.onClose,onSubmit:submit},
+    DKh(DKForm,{lead:planned?'Paste the link to the live post. It then counts as spent and shows as owed to the KOL. Views are fetched from the post for you.':'Paste the link to the live post.',submit:planned?'Mark posted':'Save link',onCancel:props.onClose,onSubmit:submit},
       DKh(DKField,{name:'link',label:'Post link',placeholder:'x.com/handle/status/…',required:true,value:post.link,wide:true}),
       DKh(DKField,{name:'date',label:'Posted on',type:'date',value:planned?DKDay(0):post.date})));
 }
@@ -4060,7 +4093,7 @@ function DKViewsDialog(props){
     var changed=0;DKStore.kol.posts.forEach(function(post){var value=Number(data['views-'+post.id]);if(value>0){post.views=value;changed+=1;}});
     props.onSaved(changed);
   }
-  return DKh(DKDialog,{title:'Update views',subtitle:'Posts that have been live for two days or more and have no views yet.',size:'md',onClose:props.onClose,testid:'dk-views-dialog'},
+  return DKh(DKDialog,{title:'Add views by hand',subtitle:'Views for these posts could not be fetched.',size:'md',onClose:props.onClose,testid:'dk-views-dialog'},
     DKh(DKForm,{lead:'Fill in the ones you have. Anything left blank stays on the list.',submit:'Save views',onCancel:props.onClose,onSubmit:submit},
       DKh('div',{className:'dk-rows','data-wide':'true'},props.posts.map(function(post){
         return DKh('div',{key:post.id,className:'dk-rows-line'},DKh('div',null,DKh('strong',null,post.handle),DKh('a',{className:'dk-link',href:DKUrl(post.link),target:'_blank',rel:'noopener noreferrer'},post.type+' · '+DKDate(post.date))),
@@ -4374,6 +4407,8 @@ function DKKolManager(){
   var filterState=DPReact.useState('all'),filter=filterState[0],queryState=DPReact.useState(''),query=queryState[0],logState=DPReact.useState(null),payState=DPReact.useState(null),proofState=DPReact.useState(null),addState=DPReact.useState(false),planState=DPReact.useState(null),importState=DPReact.useState(false),runState=DPReact.useState(false),viewsState=DPReact.useState(false),giveState=DPReact.useState(false),skipState=DPReact.useState({}),skipped=skipState[0];
   var statusState=DPReact.useState('current'),statusFilter=statusState[0],platformState=DPReact.useState('all'),platformFilter=platformState[0],kolQueryState=DPReact.useState(''),kolQuery=kolQueryState[0];
   var postSort=DKUseSort('date','desc'),handleSort=DKUseSort('unpaid','desc');
+  DPReact.useEffect(function(){DKViewsSync(changed);});
+  var pendingViews=DKStore.kol.posts.some(function(post){return post.viewsPending;});
   var periodState=DPReact.useState('month'),range=DKPeriodRange(periodState[0]),data=DKKol(range),book=data.book,P=data.period,afterPlanned=range.open?undefined:book.budget-P.spent-P.plannedTotal;
   var openHandle=function(handle){DKOpenRecord(base,DKSlug(handle));};
   var opened=openSlug?data.handles.find(function(row){return DKSlug(row.handle)===openSlug;}):null,paying=payState[0]?data.handles.find(function(row){return row.handle===payState[0];}):null,proving=proofState[0]?data.posts.find(function(post){return post.id===proofState[0];}):null;
@@ -4396,7 +4431,7 @@ function DKKolManager(){
   var today=DKh('div',{className:'dk-view',id:'dk-sec-today'},
     DKh('section',{className:'dk-budget dk-kpis','aria-label':'Results','data-testid':'dk-kol-kpis'},DKh(DKTiles,{items:[
       {id:'posts',label:'Posts',value:P.posted,note:'posted · '+P.toGo+' to go'},
-      {id:'views',label:'Views',value:DKCompact(P.views),note:P.needViews?P.needViews+(P.needViews===1?' post':' posts')+' not updated yet':'All posts updated'},
+      {id:'views',label:'Views',value:DKCompact(P.views),note:pendingViews?'Fetching views…':P.needViews?P.needViews+(P.needViews===1?' post needs':' posts need')+' views by hand':'Updated automatically'},
       {id:'spent',label:'Spent',value:DKCash(P.spent),note:range.open?'All time':'of '+DKCash(book.budget)+' budget'},
       {id:'cpm',label:'Cost / 1K views',value:DKCpmText(P.cpm),note:'Lower is better value'}]})),
     DKh(DKBudgetBar,{data:{book:book,spent:P.spent,plannedTotal:P.plannedTotal,settled:P.settled,unpaid:P.unpaid},open:range.open,label:range.label}),
@@ -4418,7 +4453,7 @@ function DKKolManager(){
       DKh(DKTask,{id:'dk-task-fix',title:'To fix',count:fixCount},
         fixCount?DKh('ul',{className:'dk-task-list'},
           data.needLink.map(function(post){return DKh('li',{key:'link-'+post.id},DKh('div',null,DKh('button',{type:'button',className:'dk-attention-name',onClick:function(){openHandle(post.handle);}},post.handle),DKh('span',{className:'dk-sub'},post.type+' on '+DKDate(post.date)+' needs a link')),DKh('button',{type:'button',className:'dk-btn dk-btn-small',onClick:function(){proofState[1](post.id);}},'Add link'));}),
-          data.needViews.length?DKh('li',{key:'views'},DKh('div',null,DKh('strong',null,data.needViews.length+(data.needViews.length===1?' post':' posts')),DKh('span',{className:'dk-sub'},'Views not updated yet')),DKh('button',{type:'button',className:'dk-btn dk-btn-small',onClick:function(){viewsState[1](true);},'data-testid':'dk-views-open'},'Update')):null,
+          data.needViews.length?DKh('li',{key:'views'},DKh('div',null,DKh('strong',null,data.needViews.length+(data.needViews.length===1?' post':' posts')),DKh('span',{className:'dk-sub'},'Views could not be fetched')),DKh('button',{type:'button',className:'dk-btn dk-btn-small',onClick:function(){viewsState[1](true);},'data-testid':'dk-views-open'},'Update')):null,
           noWallet.map(function(row){return DKh('li',{key:'wallet-'+row.handle},DKh('div',null,DKh('button',{type:'button',className:'dk-attention-name',onClick:function(){openHandle(row.handle);}},row.handle),DKh('span',{className:'dk-sub'},'No wallet on file')),DKh('button',{type:'button',className:'dk-btn dk-btn-small',onClick:function(){openHandle(row.handle);}},'Add'));})
         ):DKh(DKEmpty,null,'Nothing to fix.'))),
     DKh(DKPasteBox,{onDone:function(message){changed();toast({title:message,tone:'success'});},onAdd:function(){addState[1](true);},onManual:function(){logState[1]({handle:'',mode:'Posted'});}}));
@@ -4433,7 +4468,7 @@ function DKKolManager(){
         {id:'date',label:'Date',hide:'phone',sortValue:function(post){return post.date;},render:function(post){return DKDate(post.date);}},
         {id:'handle',label:'KOL',first:'asc',sortValue:function(post){return post.handle;},render:function(post){return DKh('span',null,DKh('span',{className:'dk-name'},post.handle),DKh('span',{className:'dk-sub'},post.type+(post.campaign?' · '+post.campaign:'')+(post.notes?' · '+post.notes:'')),DKh('span',{className:'dk-sub dk-phone-only'},DKDate(post.date)+(post.views>0?' · '+DKCompact(post.views)+' views':'')));}},
         {id:'link',label:'Post link',hide:'tablet',render:function(post){return post.link?DKh('a',{className:'dk-link',href:DKUrl(post.link),target:'_blank',rel:'noopener noreferrer'},post.link):post.status==='Planned'?DKh('span',{className:'dk-muted'},'Not posted yet'):DKh('span',{'data-tone':'warning'},'Needs link');}},
-        {id:'views',label:'Views',align:'end',mono:true,hide:'phone',sortValue:function(post){return post.views;},render:function(post){return post.views>0?DKCount(post.views):DKh('span',{className:'dk-muted'},post.status==='Planned'?'None':'Not updated');}},
+        {id:'views',label:'Views',align:'end',mono:true,hide:'phone',sortValue:function(post){return post.views;},render:function(post){return DKViewsCell(post,post.status==='Planned'?'None':'Not updated');}},
         {id:'amount',label:'Amount',align:'end',mono:true,sortValue:function(post){return post.amount;},render:function(post){return DKPostAmount(post);}},
         {id:'paid',label:'Status',align:'end',first:'asc',sortValue:function(post){return post.status==='Planned'?0:post.paid?2:1;},render:function(post){var status=DKPostStatus(post);return DKh('span',null,DKh(DKStatus,{value:status.tone,label:status.label}),post.paid&&post.paidDate?DKh('span',{className:'dk-sub dk-mono'},DKDate(post.paidDate)+(post.paidRef?' · '+post.paidRef:'')):post.status==='Planned'?DKh('button',{type:'button',className:'dk-edit',onClick:function(){proofState[1](post.id);}},'Mark posted'):!post.link?DKh('button',{type:'button',className:'dk-edit',onClick:function(){proofState[1](post.id);}},'Add link'):null);}}]}):DKh(DKEmpty,null,'No posts match this view.'),
       DKh('p',{className:'dk-foot'},'Spent adds up from posted posts. A planned post counts once it has a link.')):null);
