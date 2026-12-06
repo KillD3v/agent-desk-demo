@@ -1913,6 +1913,45 @@ body[data-agent-polish] .dk-add-player-row .dk-btn{min-height:44px;white-space:n
 
 /* Header shows the supplied DOPE wordmark on its own (no D mark). */
 body[data-agent-polish] #clone-root>header .mr-auto img.dk-lockup{height:30px}
+/* Performance: where it comes from (own players, sub-agents, KOLs, streamers in one list) */
+body[data-agent-polish] .dk-src{padding-bottom:12px}
+body[data-agent-polish] .dk-src-head{flex-wrap:wrap;padding:10px 0}
+body[data-agent-polish] .dk-src-head [role=tablist]{width:auto;min-width:0}
+body[data-agent-polish] .dk-src-scroll{overflow-x:auto;margin:0 -24px;padding:0 24px}
+body[data-agent-polish] .dk-src-table{width:100%;border-collapse:collapse;font-size:13px;line-height:20px}
+body[data-agent-polish] .dk-src-table thead th{padding:8px 0 8px 16px;border-bottom:1px solid var(--color-border);font-family:var(--font-mono);font-size:11px;line-height:16px;font-weight:400;letter-spacing:.14em;text-transform:uppercase;color:var(--color-text-secondary);text-align:right;white-space:nowrap}
+body[data-agent-polish] .dk-src-table thead th:first-child,body[data-agent-polish] .dk-src-table tbody th,body[data-agent-polish] .dk-src-table tfoot th{padding-left:0;text-align:left}
+body[data-agent-polish] .dk-src-table tbody th{font-weight:400}
+body[data-agent-polish] .dk-src-table :is(tbody,tfoot) :is(th,td){min-height:48px;height:48px;padding:6px 0 6px 16px;border-bottom:1px solid var(--color-border);vertical-align:middle}
+body[data-agent-polish] .dk-src-table td{text-align:right;font-family:var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+body[data-agent-polish] .dk-src-table tfoot :is(th,td){border-bottom:0;font-weight:600}
+body[data-agent-polish] .dk-src-table tbody th{white-space:nowrap}
+body[data-agent-polish] .dk-src-table .dk-src-name{min-height:0;padding:0;color:var(--color-text-primary);font-size:13px;font-weight:600;text-decoration:none}
+body[data-agent-polish] .dk-src-table .dk-src-name:hover{text-decoration:underline}
+body[data-agent-polish] .dk-src-alias{margin-left:8px;color:var(--color-text-secondary);font-size:12px}
+body[data-agent-polish] .dk-src-none{color:var(--color-text-secondary)}
+body[data-agent-polish] .dk-src-tag{display:inline-block;margin-left:8px;padding:1px 7px;border:1px solid #6A6A74;border-radius:4px;font-family:var(--font-mono);font-size:11px;line-height:16px;font-weight:400;letter-spacing:.08em;text-transform:uppercase;color:var(--color-text-primary);vertical-align:middle;white-space:nowrap}
+body[data-agent-polish] .dk-src-tag[data-type="Sub-agent"]{border-color:var(--color-border);color:var(--color-text-secondary)}
+body[data-agent-polish] .dk-src-note{margin:12px 0 0}
+@media(max-width:767px){
+ body[data-agent-polish] .dk-src-scroll{margin:0 -16px;padding:0 16px}
+ body[data-agent-polish] .dk-src-table [data-col=players],body[data-agent-polish] .dk-src-table [data-col=wagered]{display:none}
+ body[data-agent-polish] .dk-src-table tbody th{white-space:normal}
+ body[data-agent-polish] .dk-src-alias{display:block;margin-left:0}
+ body[data-agent-polish] .dk-src-table thead th{white-space:normal;letter-spacing:.08em;vertical-align:bottom}
+ body[data-agent-polish] .dk-src-table :is(th,td){padding-left:10px}
+ body[data-agent-polish] .dk-src-table tbody th .dk-src-tag{margin-left:0;margin-right:6px}
+ body[data-agent-polish] .dk-src-table tbody th .dk-src-name{display:block}
+}
+@media(max-width:520px){body[data-agent-polish] .dk-src-table [data-col=ngr]{display:none}}
+/* Sub-agent account picker on KOL and streamer records */
+body[data-agent-polish] .dk-sub-link select{min-width:0;width:100%;max-width:320px}
+body[data-agent-polish] .dk-sub-link-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);align-items:center;gap:12px 16px;padding:14px 16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg-panel)}
+body[data-agent-polish] .dk-sub-link-card>div{display:grid;gap:2px;min-width:0}
+body[data-agent-polish] .dk-sub-link-card strong{font-size:13px;line-height:20px;font-weight:600}
+@media(max-width:640px){body[data-agent-polish] .dk-sub-link-card{grid-template-columns:minmax(0,1fr)}body[data-agent-polish] .dk-sub-link select{max-width:none}}
+@media(max-width:520px){body[data-agent-polish] .dk-src-table [data-col=paid]{display:none}}
+body[data-agent-polish] .dk-sub-link-card .dk-sub{white-space:normal;overflow:visible}
 
 /* DOPE look directions (proof layer). Off by default: only applies when the page is opened with ?look=1, 2 or 3.
    Source: dope-dashboard-reference/BRIEF.md. Coal ground, deep-black panels, white text and lines (bone replaced with white at Dev's request), one lime accent. */
@@ -2289,7 +2328,7 @@ function DOPESubagentRow({agent,pack,onPick}) {
       onActivate:()=>onPick(agent),"aria-label":"Open "+agent.name+" network details",
       children:[
         (0,Ke.jsxs)(me,{className:"min-w-0",children:[
-          (0,Ke.jsx)(T,{as:"span",className:"block max-w-full break-words md:truncate",children:agent.name}),countButton(true)
+          (0,Ke.jsx)(T,{as:"span",className:"block max-w-full break-words md:truncate",children:DKSourceName(agent)}),countButton(true)
         ]}),
         (0,Ke.jsx)(me,{children:(0,Ke.jsx)(DOPESubStatus,{status:agent.status})}),
         (0,Ke.jsx)(me,{align:"right",numeric:true,mono:true,hideBelow:"md",children:countButton()}),
@@ -2549,6 +2588,7 @@ function DPPerformance(){
       _e.jsx('dl',{className:'dp-report-source-ledger',children:[{id:'own',label:'From own players',value:totals.earnings},{id:'subagents',label:'From sub-agents',value:totals.override},{id:'total',label:'Your earnings',value:totals.total}].map(function(row){return _e.jsxs('div',{'data-dp-earnings':row.id,children:[_e.jsx('dt',{children:row.label}),_e.jsx('dd',{children:_e.jsx(DPReportValue,{value:row.value,kind:'money',synced:synced,held:quality.earningsHeld})})]},row.id);})}),
       _e.jsx('p',{className:'dp-report-note',children:quality.earningsHeld?'Being checked':quality.earningsAsOf?'As of '+Hr(quality.earningsAsOf,Date.now()):(ctx.range==='previous'||ctx.range==='month')?'Provisional':'Includes provisional'})
     ]}),
+    _e.jsx(DKSources,{pack:pack,range:ctx.range}),
     _e.jsxs('div',{className:'dp-report-detail',children:[
       !hasToday&&synced?_e.jsx('p',{className:'dp-report-availability',role:'status',children:'Today’s breakdown is unavailable.'}):null,
       _e.jsx(DPReportGroup,{id:'activity',title:'Player activity',rows:activity,hasToday:hasToday,synced:synced,href:'/agent/players',action:'View players'}),
@@ -2749,9 +2789,9 @@ var DKLists={
 var DKStore={
   owner:'Marcus',
   streamers:[
-    {id:'STR-001',tz:'America/New_York',schedule:[{day:6,start:'20:00',end:'00:00'},{day:0,start:'20:00',end:'00:00'},{day:1,start:'20:00',end:'00:00'},{day:2,start:'20:00',end:'00:00'},{day:3,start:'20:00',end:'00:00'}],name:'NightOwlSlots',status:'Active',platform:'Kick',channel:'kick.com/nightowlslots',socials:'x.com/nightowlslots',followers:48200,ccv:620,streamsWeek:5,niche:'Slots',region:'US',contactMethod:'Telegram',contactHandle:'@nightowl',agency:'',dealType:'Hybrid',revShare:12,flatFee:2500,payFreq:'Monthly',payMethod:'USDT',dealStart:DKDay(-72),dealMonths:3,deliverables:'5 streams/wk, 2 X posts/wk, DOPE in stream title',code:'NIGHTOWL',link:'dope.xyz/r/nightowl',contract:'',signups:410,ftds:96,deposits:58400,wagered:912000,ngr:31800,lastContact:DKDay(-9),nextFollowUp:DKDay(-1)},
+    {id:'STR-001',subCode:'nightowl',tz:'America/New_York',schedule:[{day:6,start:'20:00',end:'00:00'},{day:0,start:'20:00',end:'00:00'},{day:1,start:'20:00',end:'00:00'},{day:2,start:'20:00',end:'00:00'},{day:3,start:'20:00',end:'00:00'}],name:'NightOwlSlots',status:'Active',platform:'Kick',channel:'kick.com/nightowlslots',socials:'x.com/nightowlslots',followers:48200,ccv:620,streamsWeek:5,niche:'Slots',region:'US',contactMethod:'Telegram',contactHandle:'@nightowl',agency:'',dealType:'Hybrid',revShare:12,flatFee:2500,payFreq:'Monthly',payMethod:'USDT',dealStart:DKDay(-72),dealMonths:3,deliverables:'5 streams/wk, 2 X posts/wk, DOPE in stream title',code:'NIGHTOWL',link:'dope.xyz/r/nightowl',contract:'',signups:410,ftds:96,deposits:58400,wagered:912000,ngr:31800,lastContact:DKDay(-9),nextFollowUp:DKDay(-1)},
     {id:'STR-002',tz:'America/Toronto',schedule:[{day:1,start:'13:00',end:'17:00'},{day:3,start:'13:00',end:'17:00'},{day:5,start:'13:00',end:'17:00'},{day:6,start:'13:00',end:'17:00'}],name:'RollWithRae',status:'Active',platform:'Kick',channel:'kick.com/rollwithrae',socials:'x.com/rollwithrae',followers:131000,ccv:1840,streamsWeek:4,niche:'Slots / Live casino',region:'CA',contactMethod:'Telegram',contactHandle:'@raerolls',agency:'Highroll Talent',dealType:'Hybrid',revShare:15,flatFee:6000,payFreq:'Monthly',payMethod:'USDC',dealStart:DKDay(-40),dealMonths:6,deliverables:'4 streams/wk, pinned DOPE panel, 1 giveaway/mo',code:'RAE15',link:'dope.xyz/r/rae',contract:'drive.dope.xyz/contracts/str-002',signups:1280,ftds:302,deposits:214600,wagered:3960000,ngr:118400,lastContact:DKDay(-3),nextFollowUp:DKDay(4)},
-    {id:'STR-003',tz:'America/Sao_Paulo',schedule:[{day:0,start:'19:00',end:'22:00'},{day:1,start:'19:00',end:'22:00'},{day:2,start:'19:00',end:'22:00'},{day:3,start:'19:00',end:'22:00'},{day:4,start:'19:00',end:'22:00'},{day:5,start:'19:00',end:'22:00'}],name:'CrashKingTV',status:'Active',platform:'Kick',channel:'kick.com/crashkingtv',socials:'x.com/crashkingtv',followers:22400,ccv:310,streamsWeek:6,niche:'Crash / Originals',region:'BR',contactMethod:'Telegram',contactHandle:'@crashking',agency:'',dealType:'Rev Share',revShare:20,flatFee:0,payFreq:'Bi-weekly',payMethod:'USDT',dealStart:DKDay(-58),dealMonths:2,deliverables:'6 streams/wk, DOPE originals only',code:'CRASHKING',link:'dope.xyz/r/crashking',contract:'',signups:260,ftds:71,deposits:19800,wagered:402000,ngr:11200,lastContact:DKDay(-6),nextFollowUp:DKDay(0)},
+    {id:'STR-003',subCode:'latam',tz:'America/Sao_Paulo',schedule:[{day:0,start:'19:00',end:'22:00'},{day:1,start:'19:00',end:'22:00'},{day:2,start:'19:00',end:'22:00'},{day:3,start:'19:00',end:'22:00'},{day:4,start:'19:00',end:'22:00'},{day:5,start:'19:00',end:'22:00'}],name:'CrashKingTV',status:'Active',platform:'Kick',channel:'kick.com/crashkingtv',socials:'x.com/crashkingtv',followers:22400,ccv:310,streamsWeek:6,niche:'Crash / Originals',region:'BR',contactMethod:'Telegram',contactHandle:'@crashking',agency:'',dealType:'Rev Share',revShare:20,flatFee:0,payFreq:'Bi-weekly',payMethod:'USDT',dealStart:DKDay(-58),dealMonths:2,deliverables:'6 streams/wk, DOPE originals only',code:'CRASHKING',link:'dope.xyz/r/crashking',contract:'',signups:260,ftds:71,deposits:19800,wagered:402000,ngr:11200,lastContact:DKDay(-6),nextFollowUp:DKDay(0)},
     {id:'STR-004',tz:'Europe/Berlin',schedule:[{day:0,start:'18:00',end:'21:00'},{day:2,start:'18:00',end:'21:00'},{day:4,start:'18:00',end:'21:00'}],name:'LuckyLena',status:'Active',platform:'YouTube',channel:'youtube.com/@luckylena',socials:'instagram.com/luckylena',followers:76500,ccv:890,streamsWeek:3,niche:'Slots',region:'DE',contactMethod:'Discord',contactHandle:'lena#4410',agency:'',dealType:'Fill Offer',revShare:0,flatFee:0,offer:'Medium',demoPace:1.1,payFreq:'Per stream',payMethod:'USDT',dealStart:DKDay(-20),dealMonths:3,deliverables:'',code:'LENA10',link:'dope.xyz/r/lena',contract:'drive.dope.xyz/contracts/str-004',signups:190,ftds:44,deposits:23900,wagered:351000,ngr:8900,lastContact:DKDay(-2),nextFollowUp:DKDay(9)},
     {id:'STR-005',tz:'Europe/London',schedule:[],name:'DegenDave',status:'Active',platform:'Kick',channel:'kick.com/degendave',socials:'x.com/degendave',followers:9800,ccv:180,streamsWeek:4,niche:'Slots',region:'UK',contactMethod:'Telegram',contactHandle:'@degendave',agency:'',dealType:'Fill Offer',revShare:0,flatFee:0,offer:'Small',demoPace:0.4,payFreq:'Per stream',payMethod:'USDT',dealStart:DKDay(-65),dealMonths:3,deliverables:'',code:'DAVE',link:'dope.xyz/r/dave',contract:'',signups:74,ftds:12,deposits:3100,wagered:41000,ngr:900,lastContact:DKDay(-21),nextFollowUp:DKDay(-5)},
     {id:'STR-006',tz:'America/Chicago',schedule:[{day:1,start:'13:00',end:'16:00'},{day:3,start:'13:00',end:'16:00'},{day:5,start:'13:00',end:'16:00'},{day:6,start:'13:00',end:'16:00'}],name:'SpinSistersLive',status:'Paused',platform:'Kick',channel:'kick.com/spinsisters',socials:'tiktok.com/@spinsisters',followers:54300,ccv:540,streamsWeek:0,niche:'Slots',region:'US',contactMethod:'Telegram',contactHandle:'@spinsis',agency:'',dealType:'Hybrid',revShare:10,flatFee:2000,payFreq:'Monthly',payMethod:'USDC',dealStart:DKDay(-95),dealMonths:6,deliverables:'4 streams/wk, 3 TikTok clips/wk',code:'SISTERS',link:'dope.xyz/r/sisters',contract:'',signups:330,ftds:68,deposits:27500,wagered:463000,ngr:12100,lastContact:DKDay(-14),nextFollowUp:DKDay(6)},
@@ -2826,10 +2866,10 @@ var DKStore={
     handles:[
       {handle:'@slotwhale',platform:'X',contactMethod:'Telegram',contactHandle:'@slotwhale',link:'x.com/slotwhale',followers:182000,status:'Active',ratePost:450,rateRequote:150,wallet:'0x91c2…0d3e',notes:'Best views per dollar'},
       {handle:'@degenalpha',platform:'X',contactMethod:'Telegram',contactHandle:'@degenalpha',link:'x.com/degenalpha',followers:96000,status:'Active',ratePost:300,rateRequote:100,deal:{giveaway:500,pay:'Per post',amount:300,days:[1,3],start:DKDay(-6),end:DKDay(24),campaign:'Always on',brief:'Promo code ALPHA. Link to the sign-up page.'},wallet:'0x3a70…b1f8',notes:''},
-      {handle:'@cryptokira',platform:'X',contactMethod:'Telegram',contactHandle:'@cryptokira',link:'x.com/cryptokira',followers:240000,status:'Active',ratePost:600,rateRequote:200,deal:{giveaway:1000,pay:'Monthly fee',amount:1500,days:[0,3],start:DKDay(-30),end:DKDay(-1),campaign:'Always on',brief:'Two posts a week on the weekly race.'},wallet:'0xd4e9…77a1',notes:'Needs 48h notice'},
+      {handle:'@cryptokira',subCode:'apacsoft',platform:'X',contactMethod:'Telegram',contactHandle:'@cryptokira',link:'x.com/cryptokira',followers:240000,status:'Active',ratePost:600,rateRequote:200,deal:{giveaway:1000,pay:'Monthly fee',amount:1500,days:[0,3],start:DKDay(-30),end:DKDay(-1),campaign:'Always on',brief:'Two posts a week on the weekly race.'},wallet:'0xd4e9…77a1',notes:'Needs 48h notice'},
       {handle:'@bonusbuyben',platform:'X',contactMethod:'Telegram',contactHandle:'@bonusbuyben',link:'x.com/bonusbuyben',followers:51000,status:'Active',ratePost:150,rateRequote:50,wallet:'',notes:'Wallet still to collect'},
-      {handle:'@casinoclips',platform:'TikTok',contactMethod:'Telegram',contactHandle:'@casinoclips',link:'tiktok.com/@casinoclips',followers:410000,status:'Active',ratePost:500,rateRequote:0,deal:{giveaway:800,pay:'Monthly fee',amount:1200,days:[0,2,4],start:DKDay(-8),end:DKDay(22),campaign:'Always on',brief:'Short clip of a big win. Tag DOPE and add the link in bio.'},wallet:'0x66b3…2c90',notes:'Video only'},
-      {handle:'@tgjackpots',platform:'Telegram',contactMethod:'Telegram',contactHandle:'@tgjackpots',link:'t.me/tgjackpots',followers:38000,status:'Paused',ratePost:200,rateRequote:0,wallet:'0x0f1d…e4b6',notes:'Paused after low clicks'},
+      {handle:'@casinoclips',subCode:'summer24',platform:'TikTok',contactMethod:'Telegram',contactHandle:'@casinoclips',link:'tiktok.com/@casinoclips',followers:410000,status:'Active',ratePost:500,rateRequote:0,deal:{giveaway:800,pay:'Monthly fee',amount:1200,days:[0,2,4],start:DKDay(-8),end:DKDay(22),campaign:'Always on',brief:'Short clip of a big win. Tag DOPE and add the link in bio.'},wallet:'0x66b3…2c90',notes:'Video only'},
+      {handle:'@tgjackpots',subCode:'tgvip',platform:'Telegram',contactMethod:'Telegram',contactHandle:'@tgjackpots',link:'t.me/tgjackpots',followers:38000,status:'Paused',ratePost:200,rateRequote:0,wallet:'0x0f1d…e4b6',notes:'Paused after low clicks'},
       {handle:'@spinreport',platform:'Instagram',contactMethod:'Telegram',contactHandle:'@spinreport',link:'instagram.com/spinreport',followers:72000,status:'Ended',ratePost:250,rateRequote:0,wallet:'0xa8c4…51de',notes:''}
     ],
     posts:[
@@ -3603,7 +3643,8 @@ function DKStreamerPanel(props){
         {label:'Niche',value:row.niche},
         {label:'Region',value:row.region},
         {label:'Affiliate code',value:row.code,mono:true},
-        {label:'Tracking link',value:row.link,mono:true}]})),
+        {label:'Tracking link',value:row.link,mono:true},
+        {label:'Sub-agent account',value:DKh(DKSubLink,{source:source,onSaved:done})}]})),
     DKh(DKTargets,{row:row}),
     DKh('section',{className:'dk-card'},DKh('h3',null,'Contact'),DKh(DKFacts,{grid:true,rows:[
         {label:row.contactMethod,mono:true,edit:{label:'contact handle',value:row.contactHandle,mono:true,onSave:function(value){source.contactHandle=value;done('Contact handle updated');}}},
@@ -3928,6 +3969,7 @@ function DKHandlePanel(props){
     DKh(DKPayBlock,{label:'Unpaid',amount:DKCash(row.unpaid),tone:row.unpaid>0?'warn':null,midLabel:'Pay to wallet',
       mid:DKh(DKEditable,{label:'wallet address',value:row.wallet,mono:true,placeholder:'0x…',onSave:function(value){source.wallet=value;done('Wallet updated');}}),
       action:row.unpaid>0?{label:'Mark '+DKCash(row.unpaid)+' paid',onClick:function(){props.onPay(row.handle);}}:null}),
+    DKh('div',{className:'dk-sub-link-card','data-testid':'dk-sub-link-card'},DKh('div',null,DKh('strong',null,'Sub-agent account'),DKh('span',{className:'dk-sub'},'Their players and your earnings show under this account in Performance.')),DKh(DKSubLink,{source:source,onSaved:done})),
     DKh(DKNotesCard,{feed:row.feed,pinned:row.notes,onAdd:function(){setForm('note');},onAll:function(){setTab('activity');},onPin:function(value){source.notes=value;done(value?'Pinned note saved':'Pinned note removed');}}),
     (function(){var deal=row.deal,progress=DKKolProgress(row),info=row.dealInfo,live=deal&&!info.ended;
       return DKh('section',{className:'dk-card','data-testid':'dk-kol-deal'},DKh('div',{className:'dk-section-head'},DKh('div',{className:'dk-head-title'},DKh('h3',null,'Deal'),
@@ -4564,6 +4606,76 @@ function DKPlayerInsights(props){
 }
 
 /* ---------- Sub-agents page: totals strip, share bars, quiet filter ---------- */
+/* Sources: a KOL or streamer is a sub-agent with a record on top. The record's subCode names the sub-agent account, so cost and return meet in one row. */
+function DKSourceOf(sub){
+  var code=String(sub&&sub.code||'').toLowerCase(),access=DKAccess();if(!code)return {type:'Sub-agent'};
+  var kol=access.kol&&DKStore.kol.handles.find(function(row){return String(row.subCode||'').toLowerCase()===code;});
+  if(kol)return {type:'KOL',record:kol,label:kol.handle,href:'/agent/kol/'+kol.handle.replace(/^@/,'')};
+  var streamer=access.streamers&&DKStore.streamers.find(function(row){return String(row.subCode||'').toLowerCase()===code;});
+  if(streamer)return {type:'Streamer',record:streamer,label:streamer.name,href:'/agent/streamers/'+streamer.id};
+  return {type:'Sub-agent'};
+}
+function DKSubLink(props){
+  var ctx=It(),subs=ctx&&ctx.pack&&ctx.pack.subs||[],source=props.source,value=String(source.subCode||'').toLowerCase();
+  var owner=function(code){var kol=DKStore.kol.handles.find(function(row){return row!==source&&String(row.subCode||'').toLowerCase()===code;});if(kol)return kol;return DKStore.streamers.find(function(row){return row!==source&&String(row.subCode||'').toLowerCase()===code;})||null;};
+  var options=subs.filter(function(sub){return sub.code;}).map(function(sub){var code=String(sub.code).toLowerCase(),other=owner(code);return DKh('option',{key:code,value:code},sub.name+(other?' · linked to '+(other.handle||other.name):''));});
+  if(value&&!subs.some(function(sub){return String(sub.code||'').toLowerCase()===value;}))options.push(DKh('option',{key:value,value:value},value));
+  return DKh('label',{className:'dk-select dk-sub-link'},DKh('span',{className:'sr-only'},'Sub-agent account'),
+    DKh('select',{value:value,'data-testid':'dk-sub-link',onChange:function(event){var next=event.target.value,other=next?owner(next):null;if(other)other.subCode='';source.subCode=next;props.onSaved(next?'Sub-agent account linked':'Sub-agent account unlinked');}},
+      DKh('option',{value:''},'Not linked'),options));
+}
+function DKSourceTag(props){return props.type==='Sub-agent'&&!props.always?null:DKh('span',{className:'dk-src-tag','data-type':props.type},props.type);}
+function DKSourceName(sub){var source=DKSourceOf(sub);return DKh(DPReact.Fragment,null,sub.name,source.type==='Sub-agent'?null:DKh(DKSourceTag,{type:source.type}));}
+function DKSourceRange(range){
+  var today=DKDay(0);
+  if(range==='previous')return DKPeriodRange('last');
+  if(range==='month')return DKPeriodRange('month');
+  if(range==='ytd')return {from:today.slice(0,4)+'-01-01',to:today};
+  return {from:'',to:'',open:true};
+}
+function DKSourcePaid(source,range){
+  var today=DKDay(0),within=function(date){return range.open||(date>=range.from&&date<=range.to);},sum=function(rows){return rows.reduce(function(total,row){return total+DKNum(row.amount);},0);};
+  if(source.type==='KOL')return sum(DKStore.kol.posts.filter(function(p){return p.handle===source.record.handle&&(p.fee?p.date<=today:p.status!=='Planned')&&within(p.date);}));
+  if(source.type==='Streamer')return sum(DKStore.payments.filter(function(p){return p.partnerId===source.record.id&&p.date<=today&&within(p.date);}));
+  return null;
+}
+function DKSources(props){
+  DKUseStore();
+  var pack=props.pack,filterState=DPReact.useState('all'),filter=filterState[0];
+  var held=!!(pack.quality&&pack.quality.earningsHeld),range=DKSourceRange(props.range),own=pack.playerTotals||{},totals=pack.totals||{};
+  var rows=[{key:'own',type:'My players',name:'My players',href:'/agent/players',players:own.count,wagered:own.wagered,ngr:own.ngr,earn:totals.earnings,paid:null}]
+    .concat((pack.subs||[]).filter(function(sub){return sub.status!=='pending';}).map(function(sub){var source=DKSourceOf(sub);
+      return {key:sub.id||sub.name,type:source.type,name:sub.name,alias:source.label&&source.label!==sub.name?source.label:'',href:source.href||'/agent/network',players:sub.affiliates,wagered:sub.wagered,ngr:sub.ngr,earn:sub.override,paid:DKSourcePaid(source,range)};})
+      .sort(function(a,b){return DKNum(b.wagered)-DKNum(a.wagered);}));
+  var types=['My players','Sub-agent','KOL','Streamer'].filter(function(type){return rows.some(function(row){return row.type===type;});});
+  var labels={'My players':'My players','Sub-agent':'Sub-agents','KOL':'KOL','Streamer':'Streamers'};
+  var items=[{value:'all',label:'All'}].concat(types.map(function(type){return {value:type,label:labels[type]};}));
+  var shown=filter==='all'||types.indexOf(filter)<0?rows:rows.filter(function(row){return row.type===filter;});
+  var add=function(key){return shown.reduce(function(sum,row){return sum+DKNum(row[key]);},0);},anyPaid=shown.some(function(row){return row.paid!==null;});
+  var access=DKAccess(),linked=function(row){return !!row.subCode;},kolOpen=access.kol?DKStore.kol.handles.filter(function(row){return row.status!=='Ended'&&!linked(row);}).length:0,strOpen=access.streamers?DKStore.streamers.filter(function(row){return row.status==='Active'&&!linked(row);}).length:0;
+  var missing=[kolOpen?kolOpen+(kolOpen===1?' KOL':' KOLs'):'',strOpen?strOpen+(strOpen===1?' streamer':' streamers'):''].filter(Boolean);
+  var after=function(earn,paid){if(held)return 'Pending';var net=DKNum(earn)-DKNum(paid);return DKh('span',{'data-tone':net<0?'down':net>0?'up':null},(net<0?'-':'')+DKMoney(Math.abs(net)));};
+  var money=function(value){return typeof value==='number'&&Number.isFinite(value)?DKMoney(value):'Unavailable';};
+  var cell=function(label,content,extra){return DKh('td',Object.assign({'data-label':label},extra||{}),content);};
+  var line=function(row){return DKh('tr',{key:row.key,'data-type':row.type},
+    DKh('th',{scope:'row'},DKh(ye,{href:row.href,variant:'link',size:'sm',className:'dk-src-name'},row.name),row.type==='My players'?null:DKh(DKSourceTag,{type:row.type,always:true}),row.alias?DKh('span',{className:'dk-src-alias'},row.alias):null),
+    cell('Players',DKCount(DKNum(row.players)),{'data-col':'players'}),
+    cell('Wagered',money(row.wagered),{'data-col':'wagered'}),
+    cell("Players' net result",DKh(kr,{houseValue:row.ngr}),{'data-col':'ngr'}),
+    cell('You earn',held?'Pending':money(row.earn),{'data-col':'earn'}),
+    anyPaid?cell('Paid',row.paid===null?DKh('span',{className:'dk-src-none','aria-label':'Does not apply'},'–'):DKCash(row.paid),{'data-col':'paid'}):null,
+    anyPaid?cell('After cost',row.paid===null?DKh('span',{className:'dk-src-none','aria-label':'Does not apply'},'–'):after(row.earn,row.paid),{'data-col':'after'}):null);};
+  return DKh('section',{className:'dp-report-earnings dk-src','aria-labelledby':'dk-src-title','data-testid':'dk-sources'},
+    DKh('div',{className:'dp-report-section-heading dk-src-head'},DKh('h2',{id:'dk-src-title'},'Where it comes from'),
+      items.length>2?DKh(Io,{variant:'pill',size:'xs',items:items,value:filter==='all'||types.indexOf(filter)>=0?filter:'all',onChange:filterState[1],'aria-label':'Filter sources'}):null),
+    DKh('div',{className:'dk-src-scroll'},DKh('table',{className:'dk-src-table'},
+      DKh('thead',null,DKh('tr',null,DKh('th',{scope:'col'},'Source'),DKh('th',{scope:'col','data-col':'players'},'Players'),DKh('th',{scope:'col','data-col':'wagered'},'Wagered'),DKh('th',{scope:'col','data-col':'ngr'},"Players' net result"),DKh('th',{scope:'col','data-col':'earn'},'You earn'),anyPaid?DKh('th',{scope:'col','data-col':'paid'},'Paid'):null,anyPaid?DKh('th',{scope:'col','data-col':'after'},'After cost'):null)),
+      DKh('tbody',null,shown.map(line)),
+      shown.length>1?DKh('tfoot',null,DKh('tr',null,DKh('th',{scope:'row'},'Total'),
+        cell('Players',DKCount(add('players')),{'data-col':'players'}),cell('Wagered',money(add('wagered')),{'data-col':'wagered'}),cell("Players' net result",DKh(kr,{houseValue:add('ngr')}),{'data-col':'ngr'}),
+        cell('You earn',held?'Pending':money(add('earn')),{'data-col':'earn'}),anyPaid?cell('Paid',DKCash(add('paid')),{'data-col':'paid'}):null,anyPaid?cell('After cost',after(shown.filter(function(row){return row.paid!==null;}).reduce(function(sum,row){return sum+DKNum(row.earn);},0),add('paid')),{'data-col':'after'}):null)):null)),
+    access.kol||access.streamers?DKh('p',{className:'dp-report-note dk-src-note'},'Paid is what you logged for that KOL or streamer in this period. After cost is what you earn from them minus what you paid.'+(missing.length?' '+missing.join(' and ')+' with no sub-agent account linked '+(kolOpen+strOpen===1?'is':'are')+' not shown. Link them from their record.':'')):null);
+}
 function DKSubQuiet(sub){return sub.status==='live'&&!(DKNum(sub.override)>0);}
 function DKSubOptions(options,subs,filter){var count=subs.filter(DKSubQuiet).length;return count||filter==='quiet'?options.concat([{value:'quiet',label:'Earned nothing · '+count}]):options;}
 function DKSubInsights(props){
