@@ -4945,19 +4945,23 @@ function DKPerfTiles(props){
   return DKh('section',{className:'dk-perf-tiles','aria-label':'Headline figures','data-testid':'dk-perf-tiles'},DKh(DKTiles,{items:items}));
 }
 function DKPerfRun(series){var total=0;return (series||[]).map(function(point){total+=DKNum(point.ngr);return total;});}
-/* Pace chart: the running total of my players' result after bonuses, against the earlier period's running total. Up is good for the agent. */
+/* Pace chart: the running total of estimated commission from my own players (their result after bonuses times the period's commission share), against the earlier period. Falls back to the players' result when no share can be measured. */
+/* Share of the players' result that was paid as commission in a period; null when the period has no positive commission to measure it from. */
+function DKPerfRate(pack,run){var earn=DKNum(((pack||{}).totals||{}).earnings),total=run.length?run[run.length-1]:0;return earn>0&&total>0?earn/total:null;}
 function DKPerfPace(props){
   var pack=props.pack,ov=pack.overview||{},series=ov.series||[],cur=DKPerfRun(series),win=props.prev&&props.prev.full?DKPerfWindows(props.range):null,old=win?DKPerfRun((props.prev.full.overview||{}).series):[];
   if((pack.quality||{}).operatorSyncReady!==true||!cur.length)return null;
+  var rateNow=DKPerfRate(pack,cur),rateWas=win?DKPerfRate(props.prev.full,old):null,rate=rateNow||rateWas,paid=rate!==null;
+  if(paid){cur=cur.map(function(value){return value*rate;});old=old.map(function(value){return value*(rateWas||rate);});}
   var span=Math.max(win?win.days:0,cur.length,old.length,2),all=cur.concat(old,[0]),lo=Math.min.apply(null,all),hi=Math.max.apply(null,all);if(hi-lo<1)hi=lo+1;
   var room=(hi-lo)*.08;hi+=room;if(lo<0)lo-=room;
   var x=function(i){return i/(span-1)*100;},y=function(value){return (1-(value-lo)/(hi-lo))*100;},points=function(list){return list.map(function(value,i){return x(i).toFixed(2)+','+y(value).toFixed(2);}).join(' ');};
   var last=cur.length-1,now=cur[last],at=old.length?old[Math.min(last,old.length-1)]:null,diff=at===null?null:now-at,zero=y(0).toFixed(2);
-  var headline=Math.abs(now)<0.005?'Players are level so far':(now>0?'Players down ':'Players up ')+DKCash(Math.abs(now))+(props.range==='month'?' so far':'');
+  var headline=paid?'Commission '+DKCash(now)+(props.range==='month'?' so far':''):Math.abs(now)<0.005?'Players are level so far':(now>0?'Players down ':'Players up ')+DKCash(Math.abs(now))+(props.range==='month'?' so far':'');
   var compare=diff===null||Math.abs(diff)<0.005?null:DKh('span',{className:'dk-perf-delta'},DKh('strong',{'data-tone':diff>0?'up':'down'},DKCash(Math.abs(diff))+(diff>0?' ahead of ':' behind ')),(props.range==='month'?'last month at this point':'the month before'));
   var endLabel=win&&win.end?win.end.toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'}):series[last].label,today=props.range==='month'&&last<span-1;
   return DKh('section',{className:'dp-report-earnings dk-perf-pace','aria-labelledby':'dk-perf-pace-title','data-testid':'dk-perf-pace'},
-    DKh('div',{className:'dp-report-section-heading dk-perf-head'},DKh('h2',{id:'dk-perf-pace-title'},'My players, day by day'),
+    DKh('div',{className:'dp-report-section-heading dk-perf-head'},DKh('h2',{id:'dk-perf-pace-title'},paid?'My commission, day by day':'My players, day by day'),
       DKh('ul',{className:'dk-perf-key'},DKh('li',{'data-line':'now'},props.range==='month'?'This month':props.range==='previous'?'Last month':'This period'),old.length?DKh('li',{'data-line':'was'},win.short):null)),
     DKh('p',{className:'dk-perf-callout'},DKh('strong',null,headline),compare),
     DKh('div',{className:'dk-perf-chart'},
@@ -4969,7 +4973,7 @@ function DKPerfPace(props){
       DKh('span',{className:'dk-perf-dot','aria-hidden':'true',style:{left:x(last)+'%',top:y(now)+'%'}}),
       today?DKh('span',{className:'dk-perf-today','aria-hidden':'true',style:{left:x(last)+'%'}},'Today'):null),
     DKh('div',{className:'dk-perf-axis','aria-hidden':'true'},DKh('span',null,series[0].label),DKh('span',null,endLabel)),
-    DKh('p',{className:'dp-report-note'},'Running total of my players’ result after bonuses. Up is good for you: it is what your commission is paid on. Sub-agents are not in this chart.'));
+    DKh('p',{className:'dp-report-note'},paid?'Running total of your estimated commission from your own players. Sub-agents are not in this chart.':'Running total of my players’ result after bonuses. Up is good for you: it is what your commission is paid on. Sub-agents are not in this chart.'));
 }
 function DKPerfParts(pack){
   var totals=pack.totals||{},sums={KOL:0,Streamer:0,'Sub-agent':0};
