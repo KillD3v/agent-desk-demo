@@ -2120,6 +2120,7 @@ body[data-agent-polish] .dk-stat-group .dk-stat-strip.dk-stat-strip-start{grid-t
 body[data-agent-polish] .dk-stat-group .dk-stat-strip dd{white-space:normal}
 body[data-agent-polish] .dk-stat-strip>div[data-total] dd{color:var(--color-action-primary)}
 @media(max-width:767px){body[data-agent-polish] .dk-stat-group h4{padding:10px 14px 0}body[data-agent-polish] .dk-stat-group .dk-stat-strip.dk-stat-strip-start{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}body[data-agent-polish] .dk-pay .dk-pay-value{white-space:normal}}
+body[data-agent-polish] .dk-field-hint[data-wide]{grid-column:1/-1;margin:-4px 0 0}
 
 /* DOPE look directions (proof layer). Off by default: only applies when the page is opened with ?look=1, 2 or 3.
    Source: dope-dashboard-reference/BRIEF.md. Coal ground, deep-black panels, white text and lines (bone replaced with white at Dev's request), one lime accent. */
@@ -3192,9 +3193,9 @@ function DKSlug(handle){return String(handle).replace(/^@/,'');}
 var DKPayDays={Weekly:7,'Bi-weekly':14,Monthly:30};
 function DKTier(ccv){return ccv>=DKTierCutoffs.large?'Large':ccv>=DKTierCutoffs.medium?'Medium':'Small';}
 function DKDealText(row){
-  if(row.dealType==='Fill Offer')return row.fill?DKMoney(row.fill).replace(/\.00$/,'')+' fill × '+row.fillsMonth+' · max '+DKMoney(row.maxWithdraw).replace(/\.00$/,''):'Fill terms not set';
+  if(row.dealType==='Fill Offer')return (row.fill?DKMoney(row.fill).replace(/\.00$/,'')+' fill × '+row.fillsMonth+' · max '+DKMoney(row.maxWithdraw).replace(/\.00$/,''):'Fill terms not set')+(row.revShare>0?' + '+row.revShare+'% affiliate':'');
   var parts=[];
-  if(row.revShare>0)parts.push(row.revShare+'% NGR');
+  if(row.revShare>0)parts.push(row.revShare+'% affiliate');
   if(row.flatFee>0)parts.push(DKMoney(row.flatFee).replace(/\.00$/,'')+DKFeeBasis[DKFeeBasisOf(row)].short);
   if(row.cpa>0)parts.push(DKMoney(row.cpa).replace(/\.00$/,'')+' CPA');
   return parts.length?parts.join(' + '):'No terms set';
@@ -3245,19 +3246,26 @@ function DKNgrOf(row){
   var ggr=has?DKNum(row.ggr)-fillGgr:DKNum(row.ngr),bonuses=has?DKNum(row.bonuses):0;
   return {ggr:ggr,bonuses:bonuses,ngr:ggr-bonuses,fillGgr:fillGgr,fillWagered:fillWagered,wagered:Math.max(0,DKNum(row.wagered)-fillWagered)};
 }
+/* Affiliate math the DOPE way, in one place. A streamer on an affiliate partnership is a sub-agent: they earn their rate on NGR
+ * (GGR minus bonuses, fill left out), never below zero, and the agent above them earns the sub-agent share of that commission.
+ * The affiliate rate is the deal's revShare; a deal with no rate is not an affiliate. overrideRate is the viewer's own sub-agent share. */
+function DKAffiliate(row,ngr,overrideRate){
+  var rate=DKNum(row.revShare),on=rate>0,commission=on?Math.round(Math.max(0,ngr)*rate)/100:0,share=Number(overrideRate);
+  return {on:on,rate:rate,commission:commission,overrideRate:Number.isFinite(share)?share:null,override:Number.isFinite(share)?Math.round(commission*share)/100:null};
+}
 /* What a streamer is owed right now, from the deal and the payments already logged. One place, so the panel, the list and the form agree.
  * NGR and cpaCount are totals for the whole relationship, so every Rev Share and CPA payment ever logged is taken off, not only this term's.
  * fee: one pay period of the flat fee, counted only once the payment date has arrived. rev: rev share on NGR to date less rev share already paid.
  * cpa: cpa x cpaCount (players who met the deal's own CPA rule, counted by the server) less CPA already paid; left out and flagged when the count is missing.
- * Fill offers are paid per stream as withdrawals, so nothing accrues here. */
+ * Fill offers are paid per stream as withdrawals, so no fee accrues; a fill streamer who is also an affiliate still accrues commission. */
 function DKOwed(row,ngr,payments,payDue){
-  if(row.dealType==='Fill Offer'||row.status==='Ended')return {fee:0,rev:0,cpa:0,total:0,parts:[],cpaUnknown:false};
+  if(row.status==='Ended')return {fee:0,rev:0,cpa:0,total:0,parts:[],cpaUnknown:false};
   var paidFor=function(kind){return payments.filter(function(p){return p.paymentFor===kind;}).reduce(function(sum,p){return sum+p.amount;},0);};
-  var fee=payDue&&row.flatFee>0?DKFeeMonth(row)*(DKPayDays[row.payFreq]||30)/30:0,revEarned=row.revShare>0?Math.max(0,ngr)*row.revShare/100:0,revPaid=paidFor('Rev Share'),rev=Math.max(0,revEarned-revPaid);
+  var fee=payDue&&row.flatFee>0&&row.dealType!=='Fill Offer'?DKFeeMonth(row)*(DKPayDays[row.payFreq]||30)/30:0,revEarned=DKAffiliate(row,ngr).commission,revPaid=paidFor('Rev Share'),rev=Math.max(0,revEarned-revPaid);
   var counted=row.cpaCount!==undefined&&row.cpaCount!==null&&row.cpaCount!=='',cpaPaid=paidFor('CPA'),cpa=row.cpa>0&&counted?Math.max(0,DKNum(row.cpaCount)*row.cpa-cpaPaid):0,parts=[];
   var cash=function(value){return DKMoney(value).replace(/\.00$/,'');};
   if(fee>0)parts.push({kind:'Flat Fee',amount:fee,text:cash(fee)+' fee'});
-  if(rev>0)parts.push({kind:'Rev Share',amount:rev,text:cash(rev)+' rev share ('+row.revShare+'% of NGR'+(revPaid>0?', less '+cash(revPaid)+' paid':'')+')'});
+  if(rev>0)parts.push({kind:'Rev Share',amount:rev,text:cash(rev)+' affiliate commission ('+row.revShare+'% of NGR'+(revPaid>0?', less '+cash(revPaid)+' paid':'')+')'});
   if(cpa>0)parts.push({kind:'CPA',amount:cpa,text:cash(cpa)+' CPA ('+DKCount(DKNum(row.cpaCount))+' × '+cash(row.cpa)+(cpaPaid>0?', less '+cash(cpaPaid)+' paid':'')+')'});
   return {fee:fee,rev:rev,cpa:cpa,total:Math.round((fee+rev+cpa)*100)/100,parts:parts,cpaUnknown:row.cpa>0&&!counted};
 }
@@ -3273,7 +3281,7 @@ function DKStreamer(row){
   var xLink=row.xLink!==undefined?row.xLink:/(^|\/\/|\.)(x|twitter)\.com\//.test(row.socials||'')?row.socials:'',otherLink=row.xLink!==undefined||!xLink?row.socials:'';
   var money=DKNgrOf(row),month=DKDay(0).slice(0,7),withdrawn=payments.filter(function(p){return p.paymentFor==='Fill withdrawal'&&p.date.slice(0,7)===month;}).reduce(function(sum,p){return sum+p.amount;},0),pace=DKPace(row);
   return Object.assign({},row,{pace:pace,withdrawn:withdrawn,underHalf:!!pace&&!pace.fresh&&pace.score<.5,xLink:xLink,otherLink:otherLink,tier:DKTier(row.ccv),payments:payments,deals:deals,feed:feed,paid:paid,lastPayment:payments[0]||null,dealEnd:dealEnd,daysLeft:daysLeft,followIn:followIn,nextPay:nextPay,payIn:payIn,
-    ngr:money.ngr,ggr:money.ggr,bonuses:money.bonuses,fillGgr:money.fillGgr,fillWagered:money.fillWagered,wagered:money.wagered,revShareDue:row.revShare>0?Math.max(0,money.ngr)*row.revShare/100:0,
+    ngr:money.ngr,ggr:money.ggr,bonuses:money.bonuses,fillGgr:money.fillGgr,fillWagered:money.fillWagered,wagered:money.wagered,affiliate:DKAffiliate(row,money.ngr),
     net:money.ngr-paid,roi:paid>0?(money.ngr-paid)/paid*100:null,costPerFtd:row.ftds>0?paid/row.ftds:null,
     owed:DKOwed(row,money.ngr,payments,payIn!==null&&payIn<=0),
     missing:row.status==='Ended'?[]:[!row.channel?'stream link':'',!row.contactHandle?'contact handle':'',!(row.schedule&&row.schedule.length)?'schedule':''].filter(Boolean),
@@ -3715,13 +3723,24 @@ function DKPayFields(props){
     DKh(DKField,{key:'fill',name:'fill',label:'Fill per stream ($)',type:'number',min:'0',step:'1',value:v.fill}),
     DKh(DKField,{key:'fillsMonth',name:'fillsMonth',label:'Fills per month (up to)',type:'number',min:'1',step:'1',value:v.fillsMonth}),
     DKh(DKField,{key:'withdrawPct',name:'withdrawPct',label:'Withdraw % of end balance',type:'number',min:'0',step:'1',value:v.withdrawPct}),
-    DKh(DKField,{key:'maxWithdraw',name:'maxWithdraw',label:'Max withdrawal / month ($)',type:'number',min:'0',step:'1',value:v.maxWithdraw})
+    DKh(DKField,{key:'maxWithdraw',name:'maxWithdraw',label:'Max withdrawal / month ($)',type:'number',min:'0',step:'1',value:v.maxWithdraw}),
+    DKh(DKAffiliateFields,{key:'aff-fill',values:v})
   ]:[].concat(
-    props.dealType==='Rev Share'||props.dealType==='Hybrid'?[DKh(DKField,{key:'revShare',name:'revShare',label:'Rev share % (NGR)',type:'number',min:'0',step:'0.5',value:v.revShare})]:[],
+    [DKh(DKAffiliateFields,{key:'aff-'+props.dealType,values:v,always:props.dealType==='Rev Share'})],
     props.dealType==='Flat Fee'||props.dealType==='Hybrid'?[
       DKh(DKField,{key:'flatFee',name:'flatFee',label:'Flat fee ($)',type:'number',min:'0',step:'1',value:v.flatFee}),
       DKh(DKField,{key:'feeBasis',name:'feeBasis',label:'Fee is paid',options:Object.keys(DKFeeBasis).map(function(key){return {value:key,label:DKFeeBasis[key].label};}),value:v.feeBasis||'month'})]:[],
     props.dealType==='CPA'||props.dealType==='Hybrid'?[DKh(DKCpaFields,{key:'cpa-'+props.dealType,values:v,always:props.dealType==='CPA'})]:[]);
+}
+/* Affiliate partnership. A streamer is also a sub-agent: with this on they earn a rate on NGR through their sub-agent account.
+ * On a Rev Share deal it is always on; on every other deal it is a switch. Off saves a rate of 0. */
+function DKAffiliateFields(props){
+  var v=props.values,state=DPReact.useState(props.always||Number(v.revShare)>0),on=props.always||state[0];
+  return DKh('div',{className:'dk-contents'},
+    props.always?null:DKh('div',{className:'dk-field dk-switch-field','data-wide':'true'},DKh('span',{id:'dk-aff-switch-label'},'Affiliate partnership',DKh('small',null,'Earns a share of NGR through their sub-agent account')),
+      DKh('button',{type:'button',className:'dk-switch',role:'switch','aria-checked':on?'true':'false','aria-labelledby':'dk-aff-switch-label','data-testid':'dk-aff-switch',onClick:function(){state[1](!on);}},DKh('span',null))),
+    on?DKh(DKField,{name:'revShare',label:'Affiliate rate (% of NGR)',type:'number',min:'0',step:'0.5',required:props.always,value:v.revShare}):null,
+    on?DKh('p',{className:'dk-field-hint','data-wide':'true'},'NGR is players’ result minus bonuses. Fill play is left out and a losing month pays nothing.'):null);
 }
 /* CPA terms. On a CPA deal they always show; on a hybrid deal they show once the CPA switch is on. What counts as a CPA is the agent's own wording. */
 function DKCpaFields(props){
@@ -3734,7 +3753,7 @@ function DKCpaFields(props){
 }
 function DKReadPay(source,dealType,data){
   source.dealType=dealType;
-  if(dealType==='Fill Offer'){source.revShare=0;source.flatFee=0;source.feeBasis='month';source.fill=Number(data.fill)||0;source.fillsMonth=Number(data.fillsMonth)||0;source.withdrawPct=Number(data.withdrawPct)||0;source.maxWithdraw=Number(data.maxWithdraw)||0;source.payFreq='Per stream';}
+  if(dealType==='Fill Offer'){source.revShare=Number(data.revShare)||0;source.flatFee=0;source.feeBasis='month';source.fill=Number(data.fill)||0;source.fillsMonth=Number(data.fillsMonth)||0;source.withdrawPct=Number(data.withdrawPct)||0;source.maxWithdraw=Number(data.maxWithdraw)||0;source.payFreq='Per stream';}
   else{source.revShare=Number(data.revShare)||0;source.flatFee=Number(data.flatFee)||0;source.feeBasis=source.flatFee>0&&DKFeeBasis[data.feeBasis]?data.feeBasis:'month';if(source.payFreq==='Per stream')source.payFreq='Monthly';}
   source.cpa=dealType==='Fill Offer'?0:Number(data.cpa)||0;source.cpaRule=source.cpa>0?String(data.cpaRule||'').trim():'';
 }
@@ -3873,7 +3892,7 @@ function DKStreamerPanel(props){
       {id:'roi',label:'ROI',value:row.roi===null?'No spend yet':DKPercent(row.roi),tone:row.roi===null?null:row.roi<0?'down':'up'}]}),
       (function(){var strip=function(title,items,extra){return DKh('div',{className:'dk-stat-group'},DKh('h4',null,title),DKh('dl',{className:'dk-stat-strip'+(extra||'')},items.map(function(item){return DKh('div',{key:item[0],'data-total':item[2]?'true':null},DKh('dt',null,item[0]),DKh('dd',null,item[1]));})));},fill=row.dealType==='Fill Offer'||row.fillGgr>0;
         return [DKh(DPReact.Fragment,{key:'players'},strip('Players',[['Signups',DKCount(row.signups)],['FTDs',DKCount(row.ftds)],['Deposits',DKMoney(row.deposits)],['Wagered',DKMoney(row.wagered)],['Cost / FTD',row.costPerFtd===null?'None':DKMoney(row.costPerFtd)]])),
-          DKh(DPReact.Fragment,{key:'ngr'},strip('How NGR is worked out',[['Players’ result (GGR)',DKMoney(row.ggr)],['− Bonuses',DKMoney(row.bonuses)],['= NGR',DKMoney(row.ngr),true]].concat(fill?[['Fill play, left out',DKMoney(row.fillGgr)+' · '+DKMoney(row.fillWagered)+' wagered']]:[]).concat(row.revShare>0?[['Rev share earned',row.revShare+'% · '+DKMoney(row.revShareDue)]]:[]),' dk-stat-strip-start'))];})()),
+          DKh(DPReact.Fragment,{key:'ngr'},strip('How NGR is worked out',[['Players’ result (GGR)',DKMoney(row.ggr)],['− Bonuses',DKMoney(row.bonuses)],['= NGR',DKMoney(row.ngr),true]].concat(fill?[['Fill play, left out',DKMoney(row.fillGgr)+' · '+DKMoney(row.fillWagered)+' wagered']]:[]).concat(row.affiliate.on?[['Affiliate commission · '+row.affiliate.rate+'%',DKMoney(row.affiliate.commission)],['Your estimated share'+(row.affiliate.overrideRate===null?'':' · '+row.affiliate.overrideRate+'%'),row.affiliate.override===null?'Not available':DKMoney(row.affiliate.override)]]:[]),' dk-stat-strip-start'))];})()),
     DKh(DKPayBlock,row.dealType==='Fill Offer'?{label:'Withdrawn this month',amount:DKMoney(row.withdrawn),tone:row.maxWithdraw>0&&row.withdrawn>=row.maxWithdraw?'warn':null,midLabel:'Monthly max',mid:DKMoney(row.maxWithdraw)+' · '+row.withdrawPct+'% of end balance',action:{label:'Log payment',onClick:function(){setForm('payment');}}}:
       {label:row.payDue?'Owed now · '+(row.payIn===0?'due today':'overdue by '+DKDays(Math.abs(row.payIn))):row.owed.total>0?'Owed so far'+(row.nextPay?' · next payment '+DKDate(row.nextPay):''):'Next payment',amount:row.owed.total>0?DKMoney(row.owed.total):row.nextPay?DKDate(row.nextPay):'None due',tone:row.payDue?'warn':null,midLabel:row.owed.parts.length?'Made up of':'Pays',mid:(row.owed.parts.length?row.owed.parts.map(function(part){return part.text;}).join(' + ')+' · ':'')+row.payFreq+' · '+row.payMethod+(row.owed.cpaUnknown?' · CPA not counted yet':'')+(!row.owed.parts.length&&row.nextPay?' · in '+DKDays(row.payIn):''),action:{label:row.owed.total>0?'Log payment · '+DKMoney(row.owed.total).replace(/\.00$/,''):'Log payment',onClick:function(){setForm('payment');}}}),
     DKh(DKNotesCard,{feed:row.feed,pinned:row.notes,onAdd:function(){setForm('note');},onAll:function(){setTab('activity');},onPin:function(value){source.notes=value;done(value?'Pinned note saved':'Pinned note removed');}}),
@@ -3887,6 +3906,8 @@ function DKStreamerPanel(props){
         {label:'Terms',full:true,value:(row.offer?DKOffers[row.offer].label+' · ':row.dealType+' · ')+DKDealText(row),mono:true},
         row.dealType==='Fill Offer'?{label:'Fill',full:true,value:DKMoney(row.fill)+' every stream · up to '+row.fillsMonth+' a month · wager '+(row.wagerX||5)+'×'}:null,
         row.dealType==='Fill Offer'?{label:'Withdrawal',full:true,value:row.withdrawPct+'% of end-of-stream balance · max '+DKMoney(row.fill)+' per stream'}:null,
+        {label:'Affiliate',full:true,value:row.affiliate.on?row.affiliate.rate+'% of NGR · '+(row.sub?'sub-agent account '+row.sub.name+(row.sub.code?' ('+row.sub.code+')':''):row.subCode?'sub-agent account '+row.subCode:'no sub-agent account yet'):'Off'},
+        row.affiliate.on&&row.sub?{label:'Their account, this period',full:true,mono:true,value:DKCount(DKNum(row.sub.affiliates))+' players · '+DKMoney(DKNum(row.sub.commission))+' commission · '+DKMoney(DKNum(row.sub.override))+' your share'}:null,
         row.cpa>0?{label:'CPA',full:true,value:DKMoney(row.cpa).replace(/\.00$/,'')+' for each CPA · '+(row.cpaRule?'counts as: '+row.cpaRule:'what counts is not set')}:null,
         {label:'Exclusivity',value:row.exclusivity||'Non-exclusive'},
         {label:'Viewer giveaways',value:row.giveaway>0?DKMoney(row.giveaway).replace(/\.00$/,'')+' a month':'None',mono:row.giveaway>0},
@@ -4029,7 +4050,9 @@ function DKTierPanel(props){
 function DKStreamers(){
   var base='/agent/streamers',changed=DKUseStore(),toast=IR(),openId=DKRecordId(base),queryState=DPReact.useState(''),query=queryState[0],filterState=DPReact.useState('current'),filter=filterState[0],tierState=DPReact.useState('all'),tierFilter=tierState[0],addState=DPReact.useState(false),healthState=DPReact.useState(''),health=healthState[0],sort=DKUseSort('follow','asc');
   var DKHealth={pay:{label:'Payments due',test:function(row){return row.payDue;}},follow:{label:'Follow-ups due',test:function(row){return row.followDue;}},half:{label:'Under half of target',test:function(row){return row.underHalf;}},expiring:{label:'Expiring in 30 days',test:function(row){return row.expiring;}},profile:{label:'Incomplete profiles',test:function(row){return row.missing.length>0;}}};
-  var all=DKStore.streamers.map(DKStreamer),current=all.filter(function(row){return row.status!=='Ended';}),active=all.filter(function(row){return row.status==='Active';}),count=function(status){return all.filter(function(row){return row.status===status;}).length;};
+  var ctx=It(),pack=ctx&&ctx.pack||{},viewer=pack.viewer||{},subs=pack.subs||[];
+  /* Each streamer meets their sub-agent account here, so the affiliate figures on the panel are the ones on Sub-agents and Performance. */
+  var all=DKStore.streamers.map(DKStreamer).map(function(row){var code=String(row.subCode||'').toLowerCase();row.sub=code?subs.filter(function(sub){return String(sub.code||'').toLowerCase()===code;})[0]||null:null;row.affiliate=DKAffiliate(row,row.ngr,viewer.overrideRate);return row;}),current=all.filter(function(row){return row.status!=='Ended';}),active=all.filter(function(row){return row.status==='Active';}),count=function(status){return all.filter(function(row){return row.status===status;}).length;};
   var sum=function(rows,key){return rows.reduce(function(total,row){return total+(row[key]||0);},0);};
   var ngr=sum(current,'ngr'),paid=sum(current,'paid'),ftds=sum(current,'ftds'),net=ngr-paid;
   var attention=all.map(function(row){
